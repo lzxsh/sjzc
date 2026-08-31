@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d4f6c" />
+  <title>数据资产入表挂牌</title>
+  <style>
+    :root {
+      --ink: #1c1c1c;
+      --muted: #5a5a5a;
+      --line: #e2e2de;
+      --bg: #f4f4f1;
+      --card: #fff;
+      --accent: #0d4f6c;
+      --accent-soft: #e6f1f5;
+      --p2: #1b5e4a;
+      --p2-soft: #e7f4ef;
+      --p3: #6b4c1e;
+      --p3-soft: #f6efe4;
+      --glow: #1a8fb5;
+      --safe: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      padding: 16px 12px calc(28px + var(--safe));
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 0.8125rem; margin: 0 0 12px; }
+    /* 默认全部展开，打开即可看，无需先点播放 */
+
+    /* toolbar */
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 10px; margin-bottom: 14px;
+      position: sticky; top: 6px; z-index: 40;
+      box-shadow: 0 4px 16px rgba(0,0,0,.05);
+    }
+    .toolbar button {
+      border: 0; border-radius: 999px; min-height: 40px; padding: 0 14px;
+      font-size: 0.875rem; font-family: inherit; cursor: pointer;
+      background: var(--accent); color: #fff; flex: 1 1 calc(50% - 8px);
+    }
+    .toolbar button.secondary { background: #ecece8; color: var(--ink); }
+    .toolbar button:disabled { opacity: .45; cursor: not-allowed; }
+    .progress-row { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; }
+    .progress-wrap { flex: 1; height: 8px; background: #e8e8e4; border-radius: 99px; overflow: hidden; }
+    .progress-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--glow));
+      transition: width .35s ease;
+    }
+    .status { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+
+    /* top visual track */
+    .track-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 8px 14px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .track-title {
+      font-size: 0.75rem; color: var(--muted); margin: 0 8px 10px; font-weight: 600;
+    }
+    .track-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 4px 4px 8px;
+      scrollbar-width: thin;
+    }
+    .track {
+      display: flex;
+      align-items: flex-start;
+      min-width: max-content;
+      gap: 0;
+      padding: 0 4px;
+    }
+    .track-item {
+      display: flex;
+      align-items: center;
+    }
+    .track-node {
+      width: 64px;
+      text-align: center;
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      font-family: inherit;
+      color: inherit;
+    }
+    .track-dot {
+      width: 36px; height: 36px; margin: 0 auto 6px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700;
+      background: #e8e8e4; color: var(--muted);
+      border: 2px solid #d8d8d4;
+      transition: .3s;
+      position: relative;
+      z-index: 1;
+    }
+    .track-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      line-height: 1.25;
+      max-width: 64px;
+      margin: 0 auto;
+    }
+    .track-days {
+      font-size: 0.6rem;
+      color: #999;
+      margin-top: 2px;
+    }
+    .track-line {
+      width: 22px;
+      height: 2px;
+      background: #d8d8d4;
+      margin-bottom: 28px;
+      transition: .3s;
+      flex-shrink: 0;
+    }
+    .track-node.is-done .track-dot,
+    .track-node.is-active .track-dot {
+      color: #fff;
+      border-color: transparent;
+    }
+    .track-node[data-phase="1"].is-done .track-dot,
+    .track-node[data-phase="1"].is-active .track-dot { background: var(--accent); }
+    .track-node[data-phase="2"].is-done .track-dot,
+    .track-node[data-phase="2"].is-active .track-dot { background: var(--p2); }
+    .track-node[data-phase="3"].is-done .track-dot,
+    .track-node[data-phase="3"].is-active .track-dot { background: var(--p3); }
+    .track-node.is-active .track-dot {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 4px rgba(26, 143, 181, .2);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .track-node.is-active .track-label { color: var(--ink); font-weight: 700; }
+    .track-node.is-done + .track-line,
+    .track-item:has(.is-active) .track-line { background: var(--accent); }
+    .track-item:has([data-phase="2"].is-done) .track-line,
+    .track-item:has([data-phase="2"].is-active) .track-line { background: var(--p2); }
+    .track-item:has([data-phase="3"].is-done) .track-line,
+    .track-item:has([data-phase="3"].is-active) .track-line { background: var(--p3); }
+
+    .rail {
+      display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 14px;
+    }
+    .phase {
+      border-radius: 12px; padding: 10px 12px; font-size: 0.8125rem; font-weight: 600;
+      opacity: .5; transition: .3s;
+    }
+    .phase.active { opacity: 1; transform: translateY(-1px); }
+    .phase.p1 { background: var(--accent-soft); color: var(--accent); }
+    .phase.p2 { background: var(--p2-soft); color: var(--p2); }
+    .phase.p3 { background: var(--p3-soft); color: var(--p3); }
+
+    .flow-board { display: flex; flex-direction: column; gap: 12px; }
+    .step {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      overflow: hidden; display: grid; grid-template-columns: 48px 1fr;
+      opacity: .92; transform: none;
+      transition: .4s ease;
+      position: relative;
+    }
+    .step::after {
+      content: "";
+      position: absolute;
+      left: 23px; top: 100%;
+      width: 2px; height: 12px;
+      background: #d8d8d4;
+      z-index: 0;
+    }
+    .step:last-child::after { display: none; }
+    .step.visible { opacity: .78; transform: none; }
+    .step.active {
+      opacity: 1; border-color: var(--glow);
+      box-shadow: 0 10px 28px rgba(13,79,108,.12);
+      transform: translateY(-2px);
+    }
+    .step.done { opacity: .92; }
+    .step.done::after,
+    .step.active::after { background: var(--accent); }
+    .step[data-phase="2"].done::after,
+    .step[data-phase="2"].active::after { background: var(--p2); }
+    .step[data-phase="3"].done::after,
+    .step[data-phase="3"].active::after { background: var(--p3); }
+
+    .step-num {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem; font-weight: 700; color: #fff;
+      background: var(--accent); position: relative; z-index: 1;
+    }
+    .step[data-phase="2"] .step-num { background: var(--p2); }
+    .step[data-phase="3"] .step-num { background: var(--p3); }
+    .step.active .step-num { animation: pulse 1.2s ease-in-out infinite; }
+
+    .step-body { padding: 12px; min-width: 0; }
+    .step-head {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      align-items: flex-start; justify-content: space-between; margin-bottom: 8px;
+    }
+    .step-title { margin: 0; font-size: 0.95rem; font-weight: 700; flex: 1; min-width: 0; }
+    .days {
+      font-size: 0.75rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: #f0f0ec; color: var(--muted); white-space: nowrap;
+    }
+    .step.active .days, .step.done .days { background: var(--accent-soft); color: var(--accent); }
+    .step[data-phase="2"].active .days, .step[data-phase="2"].done .days { background: var(--p2-soft); color: var(--p2); }
+    .step[data-phase="3"].active .days, .step[data-phase="3"].done .days { background: var(--p3-soft); color: var(--p3); }
+
+    .chain-wrap {
+      background: #fafaf8;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      border: 1px dashed #e4e4e0;
+    }
+    .chain-label {
+      font-size: 0.7rem; color: var(--muted); margin-bottom: 6px; font-weight: 600;
+    }
+    .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chip {
+      background: #f0f0ec; border-radius: 999px; padding: 5px 10px;
+      font-size: 0.75rem; color: #333; opacity: 1; transform: none;
+      transition: .25s ease;
+    }
+    .chip.on {
+      opacity: 1; transform: none;
+      background: var(--accent-soft); color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(13,79,108,.12);
+    }
+    .step[data-phase="2"] .chip.on { background: var(--p2-soft); color: var(--p2); }
+    .step[data-phase="3"] .chip.on { background: var(--p3-soft); color: var(--p3); }
+    .arrow { color: #999; font-size: 0.75rem; opacity: 1; transition: .2s; }
+    .arrow.on { opacity: 1; color: #999; }
+
+    .deliver {
+      font-size: 0.8125rem; padding: 8px 10px; background: #fafaf8;
+      border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+      opacity: 1; transform: none; transition: .35s ease .1s;
+      word-break: break-word;
+    }
+    .deliver.show { opacity: 1; transform: none; }
+    .step[data-phase="2"] .deliver { border-left-color: var(--p2); }
+    .step[data-phase="3"] .deliver { border-left-color: var(--p3); }
+
+    .total { margin-top: 14px; text-align: center; font-size: 0.8125rem; color: var(--muted); }
+
+    @keyframes pulse {
+      0%, 100% { filter: brightness(1.05); }
+      50% { filter: brightness(1.2); }
+    }
+
+    @media (min-width: 768px) {
+      body { padding: 28px 18px 56px; }
+      h1 { font-size: 1.375rem; }
+      .toolbar button { flex: 0 0 auto; }
+      .rail { grid-template-columns: repeat(3, 1fr); }
+      .step { grid-template-columns: 56px 1fr; }
+      .step-num { font-size: 1.35rem; }
+      .step-body { padding: 14px 16px; }
+      .track-node { width: 76px; }
+      .track-line { width: 28px; }
+      .track-label { font-size: 0.7rem; max-width: 76px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>数据资产入表挂牌</h1>
+    <p class="sub">打开即可查看全部步骤。点「播放」可再看一遍动画。</p>
+
+    <div class="toolbar">
+      <button id="btnPlay" type="button">播放</button>
+      <button id="btnPause" class="secondary" type="button" disabled>暂停</button>
+      <button id="btnNext" class="secondary" type="button">下一步</button>
+      <button id="btnReset" class="secondary" type="button">重播</button>
+      <div class="progress-row">
+        <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="status" id="statusText">就绪 0/9</div>
+      </div>
+    </div>
+
+    <section class="track-card" aria-label="九步总览">
+      <p class="track-title">九步总览（可左右滑动）</p>
+      <div class="track-scroll" id="trackScroll">
+        <div class="track" id="track"></div>
+      </div>
+    </section>
+
+    <div class="rail">
+      <div class="phase p1" data-phase="1">A 准备与合规（1–4）</div>
+      <div class="phase p2" data-phase="2">B 登记与挂牌（5–6）</div>
+      <div class="phase p3" data-phase="3">C 入表与资产（7–9）</div>
+    </div>
+
+    <div class="flow-board" id="board"></div>
+    <p class="total" id="totalDays"></p>
+  </div>
+
+  <script>
+    const STEPS = [
+      { phase:1, title:"数据资源盘点", short:"盘点", days:10, chain:["启动会","业务场景","资源台账","权属来源初判","敏感合规初筛","成本线索","范围确认"], deliver:"《数据产品设计方案》" },
+      { phase:1, title:"数据产品设计", short:"产品设计", days:15, chain:["产品定义","字段口径","采集接入","清洗加工","质量自检","说明书起草","样例验收"], deliver:"《数据产品说明书》" },
+      { phase:1, title:"数据合规认定", short:"合规认定", days:10, chain:["选聘委托","材料移交","参与方合规","产品合规","流通风险","整改复评","出具简版+详版"], deliver:"《数据产品合规法律意见书（简版+详版）》" },
+      { phase:1, title:"数商供需方认定", short:"供需方", days:10, chain:["资格预审","材料清单","填报辅导","审核补正","开户开通"], deliver:"《上海数交所数据供需方认证证书》" },
+      { phase:2, title:"数据产品登记", short:"产品登记", days:10, chain:["登记信息编制","齐套检查","平台提交","补正","取得登记凭证"], deliver:"《数据产品登记证书》" },
+      { phase:2, title:"数据产品挂牌", short:"产品挂牌", days:10, chain:["质量评估","挂牌信息完善","说明书定稿","上传合规与质量材料","提交","平台审核","补正","发证"], deliver:"《数据资产挂牌证书》《数据产品质量评估报告》" },
+      { phase:3, title:"数据资源财务入表", short:"财务入表", days:15, chain:["可行性","成本归集","计量科目","证据链","财务咨询报告"], deliver:"《数据资源入表财务咨询报告》" },
+      { phase:3, title:"数据资产评估", short:"资产评估", days:15, chain:["目的确认","方法选择","现场取数","出具估值报告"], deliver:"《数据资产估值分析咨询报告》" },
+      { phase:3, title:"数据资产登记", short:"资产登记", days:10, chain:["条件核对","材料申报","取得资产登记凭证"], deliver:"《数据资产登记凭证》" }
+    ];
+
+    const TOTAL = STEPS.reduce((a,b)=>a+b.days,0);
+    document.getElementById("totalDays").textContent = `合计工期：${TOTAL} 个工作日（按步骤累加，实际可并行）`;
+
+    const board = document.getElementById("board");
+    const track = document.getElementById("track");
+    const trackScroll = document.getElementById("trackScroll");
+    const progressBar = document.getElementById("progressBar");
+    const statusText = document.getElementById("statusText");
+    const btnPlay = document.getElementById("btnPlay");
+    const btnPause = document.getElementById("btnPause");
+    const btnNext = document.getElementById("btnNext");
+    const btnReset = document.getElementById("btnReset");
+    const phaseEls = [...document.querySelectorAll(".phase")];
+
+    const CHIP_MS = 200, HOLD_MS = 480;
+    let stepIndex = -1, playing = false, timers = [];
+    const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+    const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); };
+
+    function buildTrack() {
+      track.innerHTML = STEPS.map((s, i) => `
+        <div class="track-item">
+          <button type="button" class="track-node" data-phase="${s.phase}" data-i="${i}" id="tn-${i}">
+            <div class="track-dot">${i + 1}</div>
+            <div class="track-label">${s.short}</div>
+            <div class="track-days">${s.days}日</div>
+          </button>
+          ${i < STEPS.length - 1 ? '<div class="track-line" id="tl-'+i+'"></div>' : ''}
+        </div>
+      `).join("");
+      track.querySelectorAll(".track-node").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (playing) return;
+          const i = Number(btn.dataset.i);
+          // reveal up to this step
+          clearTimers();
+          for (let k = 0; k <= i; k++) {
+            const step = document.getElementById(`step-${k}`);
+            step.classList.add("visible", "done");
+            step.classList.remove("active");
+            step.querySelectorAll(".chip, .arrow").forEach(n => n.classList.add("on"));
+            step.querySelector(".deliver")?.classList.add("show");
+          }
+          for (let k = i + 1; k < STEPS.length; k++) {
+            const step = document.getElementById(`step-${k}`);
+            step.classList.remove("visible", "done", "active");
+            step.querySelectorAll(".chip, .arrow").forEach(n => n.classList.remove("on"));
+            step.querySelector(".deliver")?.classList.remove("show");
+          }
+          stepIndex = i;
+          document.getElementById(`step-${i}`).classList.add("active");
+          document.getElementById(`step-${i}`).classList.remove("done");
+          setPhase(STEPS[i].phase);
+          syncTrack();
+          updateChrome();
+          document.getElementById(`step-${i}`).scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      });
+    }
+
+    function buildBoard() {
+      board.innerHTML = STEPS.map((s, i) => {
+        const chips = s.chain.map((c, j) => {
+          const arrow = j < s.chain.length - 1 ? `<span class="arrow" data-a="${i}-${j}">→</span>` : "";
+          return `<span class="chip" data-c="${i}-${j}">${c}</span>${arrow}`;
+        }).join("");
+        return `
+          <article class="step" data-phase="${s.phase}" id="step-${i}">
+            <div class="step-num">${i + 1}</div>
+            <div class="step-body">
+              <div class="step-head">
+                <h2 class="step-title">${s.title}</h2>
+                <span class="days">${s.days} 个工作日</span>
+              </div>
+              <div class="chain-wrap">
+                <div class="chain-label">具体环节</div>
+                <div class="chain">${chips}</div>
+              </div>
+              <div class="deliver" data-d="${i}"><strong>交付：</strong>${s.deliver}</div>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    function setPhase(p) {
+      phaseEls.forEach(el => el.classList.toggle("active", Number(el.dataset.phase) === p));
+    }
+
+    function syncTrack() {
+      STEPS.forEach((_, i) => {
+        const n = document.getElementById(`tn-${i}`);
+        n.classList.toggle("is-active", i === stepIndex);
+        n.classList.toggle("is-done", i < stepIndex || (i === stepIndex && document.getElementById(`step-${i}`)?.classList.contains("done")));
+        if (i < stepIndex) n.classList.add("is-done");
+        if (i === stepIndex && !document.getElementById(`step-${i}`)?.classList.contains("done")) n.classList.remove("is-done");
+      });
+      // mark previous as done visually when active
+      for (let i = 0; i < stepIndex; i++) document.getElementById(`tn-${i}`)?.classList.add("is-done");
+      const active = document.getElementById(`tn-${stepIndex}`);
+      if (active) {
+        const left = active.offsetLeft - 40;
+        trackScroll.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+      }
+    }
+
+    function updateChrome() {
+      const done = Math.max(0, stepIndex + 1);
+      progressBar.style.width = `${(done / STEPS.length) * 100}%`;
+      if (stepIndex < 0) statusText.textContent = "就绪 0/9";
+      else statusText.textContent = `${done}/9 · ${STEPS[stepIndex].days}日`;
+      btnNext.disabled = stepIndex >= STEPS.length - 1 && !playing;
+    }
+
+    function resetVisual(full = true) {
+      clearTimers();
+      playing = false;
+      btnPlay.disabled = false;
+      btnPause.disabled = true;
+      if (full) stepIndex = -1;
+      document.querySelectorAll(".step").forEach(el => el.classList.remove("active", "done", "visible"));
+      document.querySelectorAll(".chip, .arrow").forEach(el => el.classList.remove("on"));
+      document.querySelectorAll(".deliver").forEach(el => el.classList.remove("show"));
+      phaseEls.forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".track-node").forEach(el => el.classList.remove("is-active", "is-done"));
+      updateChrome();
+    }
+
+    function activateStep(i) {
+      return new Promise(resolve => {
+        const step = document.getElementById(`step-${i}`);
+        const data = STEPS[i];
+        document.querySelectorAll(".step").forEach((el, idx) => {
+          el.classList.remove("active");
+          if (idx < i) {
+            el.classList.add("done", "visible");
+            el.querySelectorAll(".chip, .arrow").forEach(n => n.classList.add("on"));
+            el.querySelector(".deliver")?.classList.add("show");
+          }
+        });
+        step.classList.add("visible", "active");
+        setPhase(data.phase);
+        syncTrack();
+        step.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        data.chain.forEach((_, j) => {
+          later(() => {
+            step.querySelector(`[data-c="${i}-${j}"]`)?.classList.add("on");
+            if (j > 0) step.querySelector(`[data-a="${i}-${j - 1}"]`)?.classList.add("on");
+          }, j * CHIP_MS);
+        });
+        later(() => step.querySelector(`[data-d="${i}"]`)?.classList.add("show"), data.chain.length * CHIP_MS);
+        later(resolve, data.chain.length * CHIP_MS + HOLD_MS);
+      });
+    }
+
+    async function runFrom(start) {
+      playing = true;
+      btnPlay.disabled = true;
+      btnPause.disabled = false;
+      for (let i = start; i < STEPS.length; i++) {
+        if (!playing) return;
+        stepIndex = i;
+        updateChrome();
+        await activateStep(i);
+        if (!playing) return;
+      }
+      playing = false;
+      btnPlay.disabled = false;
+      btnPause.disabled = true;
+      document.querySelectorAll(".step").forEach(el => {
+        el.classList.remove("active");
+        el.classList.add("done", "visible");
+      });
+      document.querySelectorAll(".track-node").forEach(el => {
+        el.classList.remove("is-active");
+        el.classList.add("is-done");
+      });
+      statusText.textContent = `完成 · ${TOTAL}日`;
+    }
+
+    btnPlay.addEventListener("click", () => {
+      const start = stepIndex < 0 ? 0 : stepIndex + 1;
+      if (start >= STEPS.length) { resetVisual(true); runFrom(0); }
+      else runFrom(start);
+    });
+    btnPause.addEventListener("click", () => {
+      playing = false; clearTimers();
+      btnPlay.disabled = false; btnPause.disabled = true;
+      statusText.textContent = stepIndex < 0 ? "已暂停" : `暂停 ${stepIndex + 1}/9`;
+    });
+    btnNext.addEventListener("click", async () => {
+      if (playing || stepIndex >= STEPS.length - 1) return;
+      stepIndex += 1; updateChrome();
+      btnPlay.disabled = true;
+      await activateStep(stepIndex);
+      btnPlay.disabled = false;
+      if (stepIndex >= STEPS.length - 1) {
+        document.getElementById(`step-${stepIndex}`)?.classList.remove("active");
+        document.getElementById(`step-${stepIndex}`)?.classList.add("done");
+        document.querySelectorAll(".track-node").forEach(el => { el.classList.remove("is-active"); el.classList.add("is-done"); });
+        statusText.textContent = `完成 · ${TOTAL}日`;
+      }
+    });
+    btnReset.addEventListener("click", () => { resetVisual(true); statusText.textContent = "就绪 0/9"; });
+
+    function revealAll() {
+      document.querySelectorAll(".step").forEach(el => {
+        el.classList.add("visible", "done");
+        el.classList.remove("active");
+      });
+      document.querySelectorAll(".chip, .arrow").forEach(el => el.classList.add("on"));
+      document.querySelectorAll(".deliver").forEach(el => el.classList.add("show"));
+      document.querySelectorAll(".track-node").forEach(el => {
+        el.classList.add("is-done");
+        el.classList.remove("is-active");
+      });
+      document.querySelectorAll(".phase").forEach(el => el.classList.add("active"));
+      stepIndex = STEPS.length - 1;
+      progressBar.style.width = "100%";
+      statusText.textContent = `全部展开 · ${TOTAL}日`;
+    }
+
+    buildTrack();
+    buildBoard();
+    revealAll();
+    // 播放按钮仍可重新演示动画
+    const _reset = resetVisual;
+    resetVisual = function(full = true) {
+      _reset(full);
+      if (!playing && full) {
+        // 重播后先回到收起再由用户点播放；若希望重播后仍全展开可改这里
+      }
+    };
+  </script>
+</body>
+</html>
